@@ -1,0 +1,150 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ title }} - Django Blog with AI{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header">
+                <h4 class="mb-0">
+                    <i class="fas fa-search"></i> {{ title }}
+                </h4>
+            </div>
+            <div class="card-body">
+                {% if query %}
+                    <p class="text-muted">
+                        <i class="fas fa-info-circle"></i>
+                        Found {{ page_obj.paginator.count }} result{{ page_obj.paginator.count|pluralize }} for "{{ query }}"
+                    </p>
+                {% endif %}
+
+                {% if posts %}
+                    {% for post in posts %}
+                    <article class="mb-4">
+                        <div class="card hover-lift">
+                            <div class="card-body">
+                                <h5 class="card-title">
+                                    <a href="{% url 'blog:post_detail' post.slug %}" class="text-decoration-none">
+                                        {{ post.title }}
+                                    </a>
+                                </h5>
+                                {% if post.excerpt %}
+                                <p class="card-text text-muted">{{ post.excerpt|truncatewords:30 }}</p>
+                                {% else %}
+                                <p class="card-text text-muted">{{ post.content|truncatewords:30|striptags }}</p>
+                                {% endif %}
+                                
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <small class="text-muted">
+                                        <i class="fas fa-user"></i> {{ post.author.username }}
+                                        <span class="ms-2"><i class="fas fa-calendar"></i> {{ post.created_at|date:"M d, Y" }}</span>
+                                    </small>
+                                    <a href="{% url 'blog:post_detail' post.slug %}" class="btn btn-outline-primary btn-sm">
+                                        Read More <i class="fas fa-arrow-right"></i>
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                    </article>
+                    {% endfor %}
+
+                    <!-- Pagination -->
+                    {% if is_paginated %}
+                    <nav aria-label="Search results pagination">
+                        <ul class="pagination justify-content-center">
+                            {% if page_obj.has_previous %}
+                            <li class="page-item">
+                                <a class="page-link" href="?q={{ query }}&page={{ page_obj.previous_page_number }}">
+                                    <i class="fas fa-chevron-left"></i>
+                                </a>
+                            </li>
+                            {% endif %}
+                            
+                            {% for num in page_obj.paginator.page_range %}
+                                {% if page_obj.number == num %}
+                                <li class="page-item active">
+                                    <span class="page-link">{{ num }}</span>
+                                </li>
+                                {% elif num > page_obj.number|add:'-3' and num < page_obj.number|add:'3' %}
+                                <li class="page-item">
+                                    <a class="page-link" href="?q={{ query }}&page={{ num }}">{{ num }}</a>
+                                </li>
+                                {% endif %}
+                            {% endfor %}
+                            
+                            {% if page_obj.has_next %}
+                            <li class="page-item">
+                                <a class="page-link" href="?q={{ query }}&page={{ page_obj.next_page_number }}">
+                                    <i class="fas fa-chevron-right"></i>
+                                </a>
+                            </li>
+                            {% endif %}
+                        </ul>
+                    </nav>
+                    {% endif %}
+                {% else %}
+                    {% if query %}
+                    <div class="text-center py-5">
+                        <i class="fas fa-search fa-3x text-muted mb-3"></i>
+                        <h5 class="text-muted">No results found for "{{ query }}"</h5>
+                        <p class="text-muted">
+                            Try searching with different keywords or 
+                            <a href="{% url 'blog:post_list' %}">browse all posts</a>.
+                        </p>
+                    </div>
+                    {% else %}
+                    <div class="text-center py-5">
+                        <i class="fas fa-search fa-3x text-muted mb-3"></i>
+                        <h5 class="text-muted">Search for Posts</h5>
+                        <p class="text-muted">
+                            Use the search bar above to find blog posts by title, content, or excerpt.
+                        </p>
+                    </div>
+                    {% endif %}
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <!-- AI Assistant -->
+        {% if user.is_authenticated %}
+        <div class="card mb-4" style="position: sticky; top: 20px;">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0">
+                    <i class="fas fa-robot"></i> AI Assistant
+                </h5>
+            </div>
+            <div class="card-body">
+                <p class="card-text">
+                    Need help finding content? Ask our AI assistant!
+                </p>
+                <button class="btn btn-primary w-100" onclick="window.location.href='{% url 'blog:draft_create' %}'">
+                    <i class="fas fa-magic"></i> Create with AI
+                </button>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Recent Posts -->
+        <div class="card" style="position: sticky; top: 20px;">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="fas fa-clock"></i> Recent Posts
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="list-group list-group-flush">
+                    {% for recent_post in posts|slice:":5" %}
+                    <a href="{% url 'blog:post_detail' recent_post.slug %}" class="list-group-item list-group-item-action">
+                        <h6 class="mb-1">{{ recent_post.title }}</h6>
+                        <small class="text-muted">{{ recent_post.created_at|date:"M d" }}</small>
+                    </a>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

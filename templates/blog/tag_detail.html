@@ -1,0 +1,185 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ title }} - Django Blog with AI{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-lg-8">
+        {% if tag %}
+        <div class="card mb-4">
+            <div class="card-header">
+                <h4 class="mb-0">
+                    <span class="badge" style="background-color: {{ tag.color }}; color: white;">
+                        <i class="fas fa-tag"></i> {{ tag.name }}
+                    </span>
+                    Posts
+                </h4>
+            </div>
+            <div class="card-body">
+                <p class="text-muted">
+                    <i class="fas fa-info-circle"></i>
+                    Found {{ page_obj.paginator.count }} post{{ page_obj.paginator.count|pluralize }} tagged with "{{ tag.name }}"
+                </p>
+
+                {% if posts %}
+                    {% for post in posts %}
+                    <article class="mb-4">
+                        <div class="card hover-lift">
+                            <div class="card-body">
+                                <h5 class="card-title">
+                                    <a href="{% url 'blog:post_detail' post.slug %}" class="text-decoration-none">
+                                        {{ post.title }}
+                                    </a>
+                                </h5>
+                                
+                                {% if post.excerpt %}
+                                <p class="card-text text-muted">{{ post.excerpt|truncatewords:30 }}</p>
+                                {% else %}
+                                <p class="card-text text-muted">{{ post.content|truncatewords:30|striptags }}</p>
+                                {% endif %}
+                                
+                                <!-- Post Tags -->
+                                {% if post.tags.all %}
+                                <div class="mb-3">
+                                    {% for tag in post.tags.all %}
+                                    <a href="{% url 'blog:tag_detail' tag.slug %}" class="badge me-1" 
+                                       style="background-color: {{ tag.color }}; color: white;">
+                                        <i class="fas fa-tag"></i> {{ tag.name }}
+                                    </a>
+                                    {% endfor %}
+                                </div>
+                                {% endif %}
+                                
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <small class="text-muted">
+                                        <i class="fas fa-user"></i> {{ post.author.username }}
+                                        <span class="ms-2"><i class="fas fa-calendar"></i> {{ post.created_at|date:"M d, Y" }}</span>
+                                        <span class="ms-2"><i class="fas fa-eye"></i> {{ post.view_count }} view{{ post.view_count|pluralize }}</span>
+                                    </small>
+                                    <a href="{% url 'blog:post_detail' post.slug %}" class="btn btn-outline-primary btn-sm">
+                                        Read More <i class="fas fa-arrow-right"></i>
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                    </article>
+                    {% endfor %}
+
+                    <!-- Pagination -->
+                    {% if is_paginated %}
+                    <nav aria-label="Tag posts pagination">
+                        <ul class="pagination justify-content-center">
+                            {% if page_obj.has_previous %}
+                            <li class="page-item">
+                                <a class="page-link" href="?page={{ page_obj.previous_page_number }}">
+                                    <i class="fas fa-chevron-left"></i>
+                                </a>
+                            </li>
+                            {% endif %}
+                            
+                            {% for num in page_obj.paginator.page_range %}
+                                {% if page_obj.number == num %}
+                                <li class="page-item active">
+                                    <span class="page-link">{{ num }}</span>
+                                </li>
+                                {% elif num > page_obj.number|add:'-3' and num < page_obj.number|add:'3' %}
+                                <li class="page-item">
+                                    <a class="page-link" href="?page={{ num }}">{{ num }}</a>
+                                </li>
+                                {% endif %}
+                            {% endfor %}
+                            
+                            {% if page_obj.has_next %}
+                            <li class="page-item">
+                                <a class="page-link" href="?page={{ page_obj.next_page_number }}">
+                                    <i class="fas fa-chevron-right"></i>
+                                </a>
+                            </li>
+                            {% endif %}
+                        </ul>
+                    </nav>
+                    {% endif %}
+                {% else %}
+                    <div class="text-center py-5">
+                        <i class="fas fa-tag fa-3x text-muted mb-3"></i>
+                        <h5 class="text-muted">No posts found</h5>
+                        <p class="text-muted">
+                            There are no posts tagged with "{{ tag.name }}" yet.
+                        </p>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+        {% else %}
+        <div class="card">
+            <div class="card-header">
+                <h4 class="mb-0">
+                    <i class="fas fa-exclamation-triangle"></i> Tag Not Found
+                </h4>
+            </div>
+            <div class="card-body">
+                <div class="text-center py-5">
+                    <i class="fas fa-tag fa-3x text-muted mb-3"></i>
+                    <h5 class="text-muted">Tag Not Found</h5>
+                    <p class="text-muted">
+                        The tag you're looking for doesn't exist.
+                        <a href="{% url 'blog:post_list' %}">Browse all posts</a> instead.
+                    </p>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="col-lg-4">
+        <!-- All Tags -->
+        <div class="card mb-4" style="position: sticky; top: 20px;">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="fas fa-tags"></i> All Tags
+                </h5>
+            </div>
+            <div class="card-body">
+                {% load blog_tags %}
+                {% get_all_tags as all_tags %}
+                {% if all_tags %}
+                    <div class="d-flex flex-wrap gap-2">
+                        {% for tag in all_tags %}
+                        <a href="{% url 'blog:tag_detail' tag.slug %}" class="badge text-decoration-none" 
+                           style="background-color: {{ tag.color }}; color: white; font-size: 0.9em;">
+                            <i class="fas fa-tag"></i> {{ tag.name }}
+                            <span class="badge bg-light text-dark ms-1">{{ tag.posts.count }}</span>
+                        </a>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <p class="text-muted">No tags available yet.</p>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Popular Tags -->
+        <div class="card" style="position: sticky; top: 20px;">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="fas fa-fire"></i> Popular Tags
+                </h5>
+            </div>
+            <div class="card-body">
+                {% get_popular_tags as popular_tags %}
+                {% if popular_tags %}
+                    {% for tag in popular_tags %}
+                    <a href="{% url 'blog:tag_detail' tag.slug %}" class="badge me-2 mb-2 text-decoration-none" 
+                       style="background-color: {{ tag.color }}; color: white;">
+                        <i class="fas fa-tag"></i> {{ tag.name }}
+                        <span class="badge bg-light text-dark ms-1">{{ tag.post_count }}</span>
+                    </a>
+                    {% endfor %}
+                {% else %}
+                    <p class="text-muted">No popular tags yet.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

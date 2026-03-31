@@ -1,0 +1,371 @@
+{% extends 'base.html' %}
+
+{% block title %}{% if form.instance.pk %}Edit{% else %}Create{% endif %} Post - Django Blog with AI{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header">
+                <h4 class="mb-0">
+                    <i class="fas fa-pen"></i>
+                    {% if form.instance.pk %}Edit Post{% else %}Create New Post{% endif %}
+                </h4>
+            </div>
+            <div class="card-body">
+                <form method="post" enctype="multipart/form-data" id="postForm">
+                    {% csrf_token %}
+
+                    {% if form.non_field_errors %}
+                    <div class="alert alert-danger">
+                        {{ form.non_field_errors }}
+                    </div>
+                    {% endif %}
+
+                    <!-- Title -->
+                    <div class="mb-3">
+                        <label for="{{ form.title.id_for_label }}" class="form-label">
+                            Title <span class="text-danger">*</span>
+                        </label>
+                        {{ form.title }}
+                        {% if form.title.errors %}
+                        <div class="alert alert-danger small mt-2">{{ form.title.errors }}</div>
+                        {% endif %}
+                        <small class="text-muted d-block mt-2">Use a clear, engaging title for your post</small>
+                    </div>
+
+                    <!-- Excerpt -->
+                    <div class="mb-3">
+                        <label for="{{ form.excerpt.id_for_label }}" class="form-label">
+                            Excerpt
+                        </label>
+                        {{ form.excerpt }}
+                        {% if form.excerpt.errors %}
+                        <div class="alert alert-danger small mt-2">{{ form.excerpt.errors }}</div>
+                        {% endif %}
+                        <small class="text-muted d-block mt-2">A short summary of your post (shown in listings)</small>
+                    </div>
+
+                    <!-- Featured Image -->
+                    <div class="mb-3">
+                        <label for="{{ form.featured_image.id_for_label }}" class="form-label">
+                            Featured Image
+                        </label>
+                        {{ form.featured_image }}
+                        {% if form.featured_image.errors %}
+                        <div class="alert alert-danger small mt-2">{{ form.featured_image.errors }}</div>
+                        {% endif %}
+                    </div>
+
+                    <!-- Content -->
+                    <div class="mb-3">
+                        <label for="{{ form.content.id_for_label }}" class="form-label">
+                            Content <span class="text-danger">*</span>
+                        </label>
+                        {{ form.content }}
+                        {% if form.content.errors %}
+                        <div class="alert alert-danger small mt-2">{{ form.content.errors }}</div>
+                        {% endif %}
+                        <small class="text-muted d-block mt-2">
+                            <i class="fas fa-info-circle"></i>
+                            Use the AI Assistant on the right to improve your writing!
+                        </small>
+                    </div>
+
+                    <!-- Published -->
+                    <div class="mb-3 form-check">
+                        {{ form.published }}
+                        <label for="{{ form.published.id_for_label }}" class="form-check-label">
+                            Publish this post immediately
+                        </label>
+                        {% if form.published.errors %}
+                        <div class="alert alert-danger small mt-2">{{ form.published.errors }}</div>
+                        {% endif %}
+                    </div>
+
+                    <!-- Submit Buttons -->
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-primary btn-lg">
+                            <i class="fas fa-save"></i>
+                            {% if form.instance.pk %}Update Post{% else %}Publish Post{% endif %}
+                        </button>
+                        <a href="{% url 'blog:post_list' %}" class="btn btn-secondary btn-lg">
+                            <i class="fas fa-times"></i> Cancel
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <!-- AI Assistant Panel -->
+        <div class="card mb-4" style="position: sticky; top: 20px;">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0">
+                    <i class="fas fa-robot"></i> AI Writing Assistant
+                </h5>
+            </div>
+            <div class="card-body">
+                <p class="text-muted">Use AI to improve your post while you write:</p>
+
+                <div class="d-grid gap-2">
+                    <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#suggestionModal">
+                        <i class="fas fa-lightbulb"></i> Get Suggestions
+                    </button>
+                    <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#outlineModal">
+                        <i class="fas fa-list"></i> Generate Outline
+                    </button>
+                    <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#improvementModal">
+                        <i class="fas fa-sparkles"></i> Improve Text
+                    </button>
+                    <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#seoModal">
+                        <i class="fas fa-search"></i> SEO Check
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tips -->
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-check-circle"></i> Writing Tips</h5>
+            </div>
+            <div class="card-body">
+                <ul class="list-unstyled small">
+                    <li class="mb-2">✓ Use a clear, descriptive title</li>
+                    <li class="mb-2">✓ Write an engaging excerpt</li>
+                    <li class="mb-2">✓ Use headings to structure content</li>
+                    <li class="mb-2">✓ Keep paragraphs short</li>
+                    <li class="mb-2">✓ Add featured image</li>
+                    <li class="mb-2">✓ Proofread before publishing</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modals for AI Features -->
+<div class="modal fade" id="suggestionModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="fas fa-lightbulb"></i> Get Writing Suggestions
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p>The AI will analyze your post and provide suggestions for improvement:</p>
+                <button class="btn btn-primary w-100" onclick="getAISuggestions()">
+                    <i class="fas fa-wand-magic-sparkles"></i> Analyze My Post
+                </button>
+                <div id="suggestionResult" class="mt-3"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="outlineModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="fas fa-list"></i> Generate Post Outline
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label">Post Topic</label>
+                    <input type="text" class="form-control" id="outlineTopic" placeholder="Enter your post topic">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Style</label>
+                    <select class="form-select" id="outlineStyle">
+                        <option value="informative">Informative</option>
+                        <option value="entertaining">Entertaining</option>
+                        <option value="technical">Technical</option>
+                        <option value="narrative">Narrative</option>
+                    </select>
+                </div>
+                <button class="btn btn-primary w-100" onclick="generateOutline()">
+                    <i class="fas fa-magic"></i> Generate Outline
+                </button>
+                <div id="outlineResult" class="mt-3"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="improvementModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="fas fa-sparkles"></i> Improve Text
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label">Text to Improve</label>
+                    <textarea class="form-control" id="improvementText" rows="4" placeholder="Paste the text you want to improve"></textarea>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Type of Improvement</label>
+                    <select class="form-select" id="improvementType">
+                        <option value="clarity">Clarity</option>
+                        <option value="conciseness">Conciseness</option>
+                        <option value="engagement">Engagement</option>
+                        <option value="tone">Tone</option>
+                        <option value="grammar">Grammar</option>
+                    </select>
+                </div>
+                <button class="btn btn-primary w-100" onclick="improveText()">
+                    <i class="fas fa-magic"></i> Improve Text
+                </button>
+                <div id="improvementResult" class="mt-3"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="seoModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="fas fa-search"></i> SEO Suggestions
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p class="text-muted">The AI will analyze your post title and content for SEO optimization.</p>
+                <button class="btn btn-primary w-100" onclick="getSEOSuggestions()">
+                    <i class="fas fa-search"></i> Check SEO
+                </button>
+                <div id="seoResult" class="mt-3"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    textarea.form-control {
+        min-height: 300px;
+        font-family: 'Monaco', 'Courier New', monospace;
+    }
+
+    .btn-outline-primary {
+        color: #667eea;
+        border-color: #667eea;
+    }
+
+    .btn-outline-primary:hover {
+        background-color: #667eea;
+        border-color: #667eea;
+    }
+</style>
+
+<script>
+    function getAISuggestions() {
+        const content = document.getElementById('id_content').value;
+        if (!content) {
+            alert('Please write some content first');
+            return;
+        }
+
+        document.getElementById('suggestionResult').innerHTML = '<div class="spinner-border" role="status"><span class="visually-hidden">Loading...</span></div>';
+
+        // TODO: Call API
+        setTimeout(() => {
+            document.getElementById('suggestionResult').innerHTML = `
+                <div class="alert alert-info">
+                    <strong>AI Suggestions:</strong><br>
+                    • Consider using more specific keywords<br>
+                    • Add more examples to support your points<br>
+                    • Check paragraph lengths for better readability
+                </div>
+            `;
+        }, 2000);
+    }
+
+    function generateOutline() {
+        const topic = document.getElementById('outlineTopic').value;
+        if (!topic) {
+            alert('Please enter a topic');
+            return;
+        }
+
+        const style = document.getElementById('outlineStyle').value;
+        document.getElementById('outlineResult').innerHTML = '<div class="spinner-border" role="status"><span class="visually-hidden">Loading...</span></div>';
+
+        // TODO: Call API
+        setTimeout(() => {
+            document.getElementById('outlineResult').innerHTML = `
+                <div class="card">
+                    <div class="card-body">
+                        <h6>Generated Outline:</h6>
+                        <ol>
+                            <li>Introduction</li>
+                            <li>Main Points</li>
+                            <li>Supporting Details</li>
+                            <li>Conclusion</li>
+                        </ol>
+                    </div>
+                </div>
+            `;
+        }, 2000);
+    }
+
+    function improveText() {
+        const text = document.getElementById('improvementText').value;
+        if (!text) {
+            alert('Please enter text to improve');
+            return;
+        }
+
+        const type = document.getElementById('improvementType').value;
+        document.getElementById('improvementResult').innerHTML = '<div class="spinner-border" role="status"><span class="visually-hidden">Loading...</span></div>';
+
+        // TODO: Call API
+        setTimeout(() => {
+            document.getElementById('improvementResult').innerHTML = `
+                <div class="alert alert-success">
+                    <strong>Improved Text:</strong><br>
+                    [AI-improved version of your text would appear here]
+                </div>
+            `;
+        }, 2000);
+    }
+
+    function getSEOSuggestions() {
+        const title = document.getElementById('id_title').value;
+        const content = document.getElementById('id_content').value;
+
+        if (!title || !content) {
+            alert('Please fill in title and content first');
+            return;
+        }
+
+        document.getElementById('seoResult').innerHTML = '<div class="spinner-border" role="status"><span class="visually-hidden">Loading...</span></div>';
+
+        // TODO: Call API
+        setTimeout(() => {
+            document.getElementById('seoResult').innerHTML = `
+                <div class="alert alert-info">
+                    <strong>SEO Suggestions:</strong><br>
+                    <ul class="mb-0">
+                        <li>Meta description could be more descriptive</li>
+                        <li>Consider adding internal links</li>
+                        <li>Use more long-tail keywords</li>
+                        <li>Add structured headings (H2, H3)</li>
+                    </ul>
+                </div>
+            `;
+        }, 2000);
+    }
+</script>
+{% endblock %}
+

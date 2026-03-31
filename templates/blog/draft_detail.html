@@ -1,0 +1,942 @@
+{% extends 'base.html' %}
+
+{% block title %}Edit Draft - Django Blog with AI{% endblock %}
+
+{% block content %}
+{% load static %}
+<div class="row">
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header">
+                <h4 class="mb-0">
+                    <i class="fas fa-edit"></i> Edit Draft
+                </h4>
+            </div>
+            <div class="card-body">
+                <form id="draftForm">
+                    {% csrf_token %}
+
+                    <!-- Draft Info -->
+                    <div class="alert alert-info">
+                        <small>
+                            <i class="fas fa-calendar"></i>
+                            Created: {{ draft.created_at|date:"F d, Y H:i" }}
+                            {% if draft.updated_at != draft.created_at %}
+                            | Updated: {{ draft.updated_at|date:"F d, Y H:i" }}
+                            {% endif %}
+                        </small>
+                    </div>
+
+                    <!-- Debug Info -->
+                    {% if user.is_authenticated %}
+                    <div class="alert alert-success">
+                        <strong>Debug:</strong> User: {{ user.username }}, AI Conversation: {% if ai_conversation %}ID {{ ai_conversation.id }} ({{ ai_conversation.title }}){% else %}None - Check server logs for errors{% endif %}
+                    </div>
+                    {% else %}
+                    <div class="alert alert-warning">
+                        <strong>Debug:</strong> Not authenticated. <a href="/admin/login/">Login</a>
+                    </div>
+                    {% endif %}
+
+                    <!-- Title -->
+                    <div class="mb-3">
+                        <label for="title" class="form-label">Title (Optional)</label>
+                        <input type="text" class="form-control" id="title" name="title" value="{{ draft.title }}">
+                        <small class="text-muted">Give your draft a title to keep track of it</small>
+                    </div>
+
+                    <!-- Content -->
+                    <div class="mb-3">
+                        <label for="content" class="form-label">
+                            Content <span class="text-danger">*</span>
+                        </label>
+                        <textarea class="form-control" id="content" name="content" rows="15" required>{{ draft.content }}</textarea>
+                        <small class="text-muted">
+                            <i class="fas fa-info-circle"></i> Use the AI Assistant to improve your draft!
+                        </small>
+                    </div>
+
+                    <!-- Action Buttons -->
+                    <div class="d-flex gap-2 flex-wrap">
+                        <button type="button" class="btn btn-primary btn-lg" onclick="saveDraft()">
+                            <i class="fas fa-save"></i> Save Draft
+                        </button>
+                        <button type="button" class="btn btn-success btn-lg" onclick="convertToPost()">
+                            <i class="fas fa-upload"></i> Convert to Post
+                        </button>
+                        <a href="{% url 'blog:draft_list' %}" class="btn btn-secondary btn-lg">
+                            <i class="fas fa-arrow-left"></i> Back to Drafts
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <!-- AI Assistant Panel -->
+        <div class="card mb-4" style="position: sticky; top: 20px;">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0">
+                    <i class="fas fa-robot"></i> AI Writing Assistant
+                </h5>
+            </div>
+            <div class="card-body">
+                {% if user.is_authenticated %}
+                <p class="text-muted small">Improve your draft with AI:</p>
+
+                <div class="d-grid gap-2">
+                    <button type="button" class="btn btn-outline-primary btn-sm" id="suggestionsBtn" onclick="getAISuggestions()">
+                        <i class="fas fa-lightbulb"></i> Suggestions
+                    </button>
+                    <button type="button" class="btn btn-outline-primary btn-sm" id="improveBtn" onclick="improveTextDialog()">
+                        <i class="fas fa-sparkles"></i> Improve Text
+                    </button>
+                    <button type="button" class="btn btn-outline-primary btn-sm" id="grammarBtn" onclick="checkGrammar()">
+                        <i class="fas fa-check"></i> Grammar Check
+                    </button>
+                </div>
+                {% else %}
+                <p class="text-muted small">AI features require login.</p>
+                <a href="/admin/" class="btn btn-primary btn-sm">Login to Admin</a>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- AI Chat Panel -->
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="fas fa-comments"></i> AI Chat
+                </h5>
+            </div>
+            <div class="card-body">
+                {% if user.is_authenticated %}
+                <div id="chatMessages" class="chat-messages" style="max-height: 300px; overflow-y: auto; margin-bottom: 10px; padding: 10px; background-color: #f8f9fa; border-radius: 5px;">
+                    <!-- Messages will be loaded here -->
+                    <div class="text-muted small text-center">Loading conversation...</div>
+                </div>
+                <div class="input-group">
+                    <input type="text" class="form-control" id="chatInput" placeholder="Ask the AI assistant..." onkeypress="handleChatKeyPress(event)">
+                    <button class="btn btn-primary" type="button" id="sendButton" onclick="sendChatMessage()">
+                        <i class="fas fa-paper-plane"></i>
+                    </button>
+                </div>
+                {% else %}
+                <p class="text-muted">Please log in to use the AI chat feature.</p>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Draft Stats -->
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-chart-bar"></i> Draft Stats</h5>
+            </div>
+            <div class="card-body">
+                <div class="row mb-3">
+                    <div class="col-6">
+                        <small class="text-muted">Word Count</small>
+                        <p class="h5 mb-0" id="wordCount">{{ draft.content|wordcount }}</p>
+                    </div>
+                    <div class="col-6">
+                        <small class="text-muted">Characters</small>
+                        <p class="h5 mb-0" id="charCount">{{ draft.content|length }}</p>
+                    </div>
+                </div>
+                <small class="text-muted d-block">
+                    <i class="fas fa-info-circle"></i> Stats update as you type
+                </small>
+            </div>
+        </div>
+
+        <!-- SEO Analyzer -->
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-search"></i> SEO Analyzer</h5>
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <label for="seoKeywords" class="form-label">Target Keywords (comma-separated)</label>
+                    <input type="text" class="form-control" id="seoKeywords" placeholder="e.g., django, blog, python">
+                </div>
+                <button class="btn btn-success" onclick="analyzeSEO()">
+                    <i class="fas fa-search"></i> Analyze SEO
+                </button>
+                
+                <div id="seoResults" class="mt-3" style="display: none;">
+                    <!-- SEO results will be displayed here -->
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Improve Text Modal -->
+<div class="modal fade" id="improveModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="fas fa-sparkles"></i> Improve Text
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label">Improvement Type</label>
+                    <select class="form-select" id="improvementType">
+                        <option value="clarity">Clarity</option>
+                        <option value="conciseness">Conciseness</option>
+                        <option value="engagement">Engagement</option>
+                        <option value="tone">Tone</option>
+                        <option value="grammar">Grammar</option>
+                    </select>
+                </div>
+                <button class="btn btn-primary w-100" onclick="improveText()">
+                    <i class="fas fa-magic"></i> Improve
+                </button>
+                <div id="improveResult" class="mt-3"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    {% if ai_conversation %}
+    const conversationId = {{ ai_conversation.id }};
+    {% else %}
+    const conversationId = null;
+    {% endif %}
+    const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+
+    console.log('Conversation ID:', conversationId);
+    console.log('CSRF Token:', csrfToken);
+
+    if (!conversationId) {
+        console.error('No conversation ID available');
+        // Show a message to the user
+        const chatMessages = document.getElementById('chatMessages');
+        chatMessages.innerHTML = '<div class="alert alert-warning">AI features are not available. Please refresh the page or contact support.</div>';
+        // Disable AI features
+        document.querySelectorAll('.btn-outline-primary').forEach(btn => btn.disabled = true);
+        document.getElementById('chatInput').disabled = true;
+        return;
+    }
+
+    // Update stats as user types
+    const contentArea = document.getElementById('content');
+    contentArea.addEventListener('input', function() {
+        const words = this.value.trim().split(/\s+/).filter(w => w.length > 0).length;
+        const chars = this.value.length;
+        document.getElementById('wordCount').textContent = words;
+        document.getElementById('charCount').textContent = chars;
+    });
+
+    // Load existing chat messages on page load
+    document.addEventListener('DOMContentLoaded', function() {
+        loadChatMessages();
+    });
+
+    // Toast notification function
+    function showToast(message, type = 'info') {
+        const toastHtml = `
+            <div class="toast align-items-center text-white bg-${type === 'success' ? 'success' : type === 'error' ? 'danger' : type === 'warning' ? 'warning' : 'primary'} border-0" role="alert" aria-live="assertive" aria-atomic="true">
+                <div class="d-flex">
+                    <div class="toast-body">
+                        ${message}
+                    </div>
+                    <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+                </div>
+            </div>
+        `;
+        
+        const toastContainer = document.getElementById('toastContainer') || createToastContainer();
+        const toastElement = document.createElement('div');
+        toastElement.innerHTML = toastHtml;
+        toastContainer.appendChild(toastElement.firstElementChild);
+        
+        const toast = new bootstrap.Toast(toastContainer.lastElementChild);
+        toast.show();
+        
+        // Remove toast element after it's hidden
+        toastContainer.lastElementChild.addEventListener('hidden.bs.toast', () => {
+            toastContainer.lastElementChild.remove();
+        });
+    }
+
+    function createToastContainer() {
+        const container = document.createElement('div');
+        container.id = 'toastContainer';
+        container.className = 'toast-container position-fixed bottom-0 end-0 p-3';
+        container.style.zIndex = '1050';
+        document.body.appendChild(container);
+        return container;
+    }
+
+    function saveDraft() {
+        const title = document.getElementById('title').value;
+        const content = document.getElementById('content').value;
+
+        if (!content.trim()) {
+            showToast('Please write some content', 'warning');
+            return;
+        }
+
+        // Show loading state
+        const saveBtn = event.target;
+        const originalText = saveBtn.innerHTML;
+        saveBtn.disabled = true;
+        saveBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
+
+        fetch(`/api/drafts/{{ draft.id }}/`, {
+            method: 'PUT',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrfToken
+            },
+            body: JSON.stringify({
+                title: title,
+                content: content
+            })
+        })
+        .then(response => {
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+            }
+            return response.json();
+        })
+        .then(data => {
+            showToast('Draft saved successfully!', 'success');
+            // Update the draft info if needed
+            const draftInfo = document.querySelector('.alert-info small');
+            if (draftInfo && data.updated_at) {
+                const updatedAt = new Date(data.updated_at).toLocaleString();
+                draftInfo.innerHTML = draftInfo.innerHTML.replace(/(\| Updated: ).*/, `$1${updatedAt}`);
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            showToast('Error saving draft. Please try again.', 'error');
+        })
+        .finally(() => {
+            // Restore button state
+            saveBtn.disabled = false;
+            saveBtn.innerHTML = originalText;
+        });
+    }
+
+    function convertToPost() {
+        if (!confirm('This will convert the draft to a published post. Continue?')) {
+            return;
+        }
+
+        let title = document.getElementById('title').value;
+        const content = document.getElementById('content').value;
+
+        if (!title.trim()) {
+            title = 'Untitled Post';
+        }
+
+        if (!content.trim()) {
+            showToast('Please write some content', 'warning');
+            return;
+        }
+
+        // Show loading state
+        const convertBtn = event.target;
+        const originalText = convertBtn.innerHTML;
+        convertBtn.disabled = true;
+        convertBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Converting...';
+
+        fetch('/api/posts/', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrfToken
+            },
+            body: JSON.stringify({
+                title: title,
+                content: content,
+                published: true
+            })
+        })
+        .then(response => {
+            console.log('Convert to post response status:', response.status);
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+            }
+            return response.json();
+        })
+        .then(data => {
+            showToast('Draft converted to post successfully!', 'success');
+            setTimeout(() => {
+                window.location.href = '/';
+            }, 1500);
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            showToast('Error converting to post: ' + error.message, 'error');
+        })
+        .finally(() => {
+            // Restore button state if not redirecting
+            setTimeout(() => {
+                convertBtn.disabled = false;
+                convertBtn.innerHTML = originalText;
+            }, 2000);
+        });
+    }
+
+    function getAISuggestions() {
+        const content = document.getElementById('content').value;
+        if (!content) {
+            alert('Please write some content first');
+            return;
+        }
+
+        const btn = document.getElementById('suggestionsBtn');
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Loading...';
+
+        fetch(`/api/ai/conversations/${conversationId}/suggest-improvements/`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrfToken
+            },
+            body: JSON.stringify({
+                content: content
+            })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.suggestions) {
+                alert(data.suggestions);
+            } else {
+                alert('Error getting suggestions');
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('Error getting AI suggestions');
+        })
+        .finally(() => {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fas fa-lightbulb"></i> Suggestions';
+        });
+    }
+
+    function improveTextDialog() {
+        const improveModal = new bootstrap.Modal(document.getElementById('improveModal'));
+        improveModal.show();
+    }
+
+    function improveText() {
+        const type = document.getElementById('improvementType').value;
+        const content = document.getElementById('content').value;
+
+        if (!content) {
+            alert('Please write some content first');
+            return;
+        }
+
+        document.getElementById('improveResult').innerHTML = '<div class="spinner-border" role="status"><span class="visually-hidden">Loading...</span></div>';
+
+        fetch(`/api/ai/conversations/${conversationId}/improve-text/`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrfToken
+            },
+            body: JSON.stringify({
+                text: content,
+                type: type
+            })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.improved_text) {
+                document.getElementById('improveResult').innerHTML = data.improved_text;
+            } else {
+                document.getElementById('improveResult').innerHTML = '<div class="alert alert-danger">Error improving text</div>';
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            document.getElementById('improveResult').innerHTML = '<div class="alert alert-danger">Error improving text</div>';
+        });
+    }
+
+    function checkGrammar() {
+        const content = document.getElementById('content').value;
+        if (!content) {
+            alert('Please write some content first');
+            return;
+        }
+
+        const btn = document.getElementById('grammarBtn');
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Loading...';
+
+        fetch(`/api/ai/conversations/${conversationId}/improve-text/`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrfToken
+            },
+            body: JSON.stringify({
+                text: content,
+                type: 'grammar'
+            })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.improved_text) {
+                alert(data.improved_text);
+            } else {
+                alert('Error checking grammar');
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('Error checking grammar');
+        })
+        .finally(() => {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fas fa-check"></i> Grammar Check';
+        });
+    }
+
+    // AI Chat functionality
+    function handleChatKeyPress(event) {
+        if (event.key === 'Enter') {
+            event.preventDefault();
+            sendChatMessage();
+        }
+    }
+
+    function sendChatMessage() {
+        const input = document.getElementById('chatInput');
+        const message = input.value.trim();
+        if (!message) return;
+
+        // Check if conversation is initialized
+        if (!conversationId) {
+            showToast('AI features require login. Please log in to use the chat.', 'warning');
+            return;
+        }
+
+        // Add user message to chat
+        addChatMessage('user', message);
+        input.value = '';
+
+        const btn = document.getElementById('sendButton');
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+
+        // Send message to AI
+        fetch(`/api/ai/conversations/${conversationId}/chat/`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrfToken
+            },
+            body: JSON.stringify({
+                message: message
+            })
+        })
+        .then(response => {
+            console.log('Response status:', response.status);
+            console.log('Response ok:', response.ok);
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+            }
+            return response.json();
+        })
+        .then(data => {
+            console.log('Response data:', data);
+            if (data.user_message && data.assistant_message) {
+                // Message already added, just add AI response
+                addChatMessage('ai', data.assistant_message.content);
+            } else if (data.error) {
+                addChatMessage('ai', 'Error: ' + data.error);
+            } else {
+                addChatMessage('ai', 'Something went wrong. Please try again.');
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            addChatMessage('ai', 'Sorry, I couldn\'t process your request. Please try again.');
+        })
+        .finally(() => {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fas fa-paper-plane"></i>';
+        });
+    }
+
+    function addChatMessage(sender, message) {
+        const chatMessages = document.getElementById('chatMessages');
+        const messageElement = document.createElement('div');
+        messageElement.classList.add('mb-2', 'p-2', 'rounded');
+        if (sender === 'user') {
+            messageElement.classList.add('bg-primary', 'text-white', 'text-end');
+            messageElement.innerHTML = `<strong>You:</strong> ${message}`;
+        } else {
+            messageElement.classList.add('bg-light');
+            messageElement.innerHTML = `<strong>AI:</strong> ${message}`;
+        }
+        chatMessages.appendChild(messageElement);
+        chatMessages.scrollTop = chatMessages.scrollHeight; // Scroll to bottom
+    }
+
+    function loadChatMessages() {
+        fetch(`/api/ai/conversations/${conversationId}/`)
+        .then(response => response.json())
+        .then(data => {
+            if (data.messages) {
+                data.messages.forEach(msg => {
+                    addChatMessage(msg.role, msg.content);
+                });
+            }
+        })
+        .catch(error => {
+            console.error('Error loading chat messages:', error);
+        });
+    }
+
+    // Auto-save functionality
+    let autoSaveTimer;
+    let lastSavedContent = '';
+    let isAutoSaving = false;
+
+    function setupAutoSave() {
+        const titleInput = document.getElementById('title');
+        const contentTextarea = document.getElementById('content');
+        
+        // Store initial content
+        lastSavedContent = JSON.stringify({
+            title: titleInput.value,
+            content: contentTextarea.value
+        });
+        
+        // Set up auto-save on input changes
+        titleInput.addEventListener('input', triggerAutoSave);
+        contentTextarea.addEventListener('input', triggerAutoSave);
+        
+        // Set up periodic auto-save every 30 seconds
+        setInterval(triggerAutoSave, 30000);
+    }
+
+    function triggerAutoSave() {
+        if (isAutoSaving) return;
+        
+        clearTimeout(autoSaveTimer);
+        autoSaveTimer = setTimeout(() => {
+            const titleInput = document.getElementById('title');
+            const contentTextarea = document.getElementById('content');
+            
+            const currentContent = JSON.stringify({
+                title: titleInput.value,
+                content: contentTextarea.value
+            });
+            
+            // Only save if content has changed
+            if (currentContent !== lastSavedContent) {
+                autoSaveDraft();
+            }
+        }, 2000); // Wait 2 seconds after user stops typing
+    }
+
+    function autoSaveDraft() {
+        if (isAutoSaving) return;
+        
+        const titleInput = document.getElementById('title');
+        const contentTextarea = document.getElementById('content');
+        
+        isAutoSaving = true;
+        
+        fetch(`/api/drafts/{{ draft.id }}/`, {
+            method: 'PUT',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrfToken
+            },
+            body: JSON.stringify({
+                title: titleInput.value,
+                content: contentTextarea.value
+            })
+        })
+        .then(response => {
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+            }
+            return response.json();
+        })
+        .then(data => {
+            lastSavedContent = JSON.stringify({
+                title: titleInput.value,
+                content: contentTextarea.value
+            });
+            
+            // Show auto-save indicator
+            showAutoSaveIndicator('Draft auto-saved');
+            
+            // Update draft info if needed
+            const draftInfo = document.querySelector('.alert-info small');
+            if (draftInfo && data.updated_at) {
+                const updatedAt = new Date(data.updated_at).toLocaleString();
+                draftInfo.innerHTML = draftInfo.innerHTML.replace(/(\| Updated: ).*/, `$1${updatedAt}`);
+            }
+        })
+        .catch(error => {
+            console.error('Auto-save error:', error);
+            showAutoSaveIndicator('Auto-save failed', 'error');
+        })
+        .finally(() => {
+            isAutoSaving = false;
+        });
+    }
+
+    function showAutoSaveIndicator(message, type = 'success') {
+        // Remove existing indicator
+        const existing = document.getElementById('autoSaveIndicator');
+        if (existing) existing.remove();
+        
+        // Create indicator
+        const indicator = document.createElement('div');
+        indicator.id = 'autoSaveIndicator';
+        indicator.className = `alert alert-${type} alert-dismissible fade show position-fixed`;
+        indicator.style.cssText = 'top: 80px; right: 20px; z-index: 1050; min-width: 200px;';
+        indicator.innerHTML = `
+            <small>${message}</small>
+            <button type="button" class="btn-close btn-close-sm" data-bs-dismiss="alert"></button>
+        `;
+        
+        document.body.appendChild(indicator);
+        
+        // Auto-remove after 3 seconds
+        setTimeout(() => {
+            if (indicator.parentNode) {
+                indicator.remove();
+            }
+        }, 3000);
+    }
+
+    // Initialize auto-save when page loads
+    document.addEventListener('DOMContentLoaded', function() {
+        setupAutoSave();
+    });
+
+    // SEO Analyzer functionality
+    function analyzeSEO() {
+        const title = document.getElementById('title').value;
+        const content = document.getElementById('content').value;
+        const keywords = document.getElementById('seoKeywords').value;
+        
+        if (!content.trim()) {
+            showToast('Please write some content before analyzing SEO', 'warning');
+            return;
+        }
+        
+        // Show loading state
+        const btn = event.target;
+        const originalText = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Analyzing...';
+        
+        // Send to SEO analyzer API
+        fetch('/api/seo/', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrfToken
+            },
+            body: JSON.stringify({
+                title: title,
+                content: content,
+                keywords: keywords
+            })
+        })
+        .then(response => {
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+            }
+            return response.json();
+        })
+        .then(data => {
+            if (data.success) {
+                displaySEOResults(data.analysis);
+            } else {
+                showToast('SEO analysis failed: ' + data.error, 'error');
+            }
+        })
+        .catch(error => {
+            console.error('SEO analysis error:', error);
+            showToast('Error analyzing SEO. Please try again.', 'error');
+        })
+        .finally(() => {
+            btn.disabled = false;
+            btn.innerHTML = originalText;
+        });
+    }
+
+    function displaySEOResults(analysis) {
+        const resultsDiv = document.getElementById('seoResults');
+        
+        let html = `
+            <div class="alert alert-info">
+                <h6><i class="fas fa-chart-line"></i> SEO Score: ${analysis.score}/100</h6>
+                <div class="progress mb-2">
+                    <div class="progress-bar bg-${getScoreColor(analysis.score)}" style="width: ${analysis.score}%">
+                        ${analysis.score}%
+                    </div>
+                </div>
+                <p class="mb-0"><strong>Overall: ${analysis.overall}</strong></p>
+            </div>
+            
+            <div class="row">
+                <div class="col-md-6">
+                    <h6><i class="fas fa-check-circle"></i> SEO Checks</h6>
+                    <div class="list-group">
+        `;
+        
+        analysis.checks.forEach(check => {
+            const icon = check.status === 'pass' ? 'check' : check.status === 'warning' ? 'exclamation-triangle' : 'times';
+            const color = check.status === 'pass' ? 'success' : check.status === 'warning' ? 'warning' : 'danger';
+            
+            html += `
+                <div class="list-group-item">
+                    <div class="d-flex align-items-center">
+                        <i class="fas fa-${icon} text-${color} me-2"></i>
+                        <div>
+                            <strong>${check.category}</strong>
+                            <br>
+                            <small class="text-muted">${check.message}</small>
+                        </div>
+                    </div>
+                </div>
+            `;
+        });
+        
+        html += `
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <h6><i class="fas fa-lightbulb"></i> Recommendations</h6>
+                    <div class="list-group">
+        `;
+        
+        if (analysis.recommendations.length > 0) {
+            analysis.recommendations.forEach(rec => {
+                html += `
+                    <div class="list-group-item">
+                        <small>${rec}</small>
+                    </div>
+                `;
+            });
+        } else {
+            html += `
+                <div class="list-group-item">
+                    <small class="text-success">Great job! No major recommendations.</small>
+                </div>
+            `;
+        }
+        
+        html += `
+                    </div>
+                </div>
+            </div>
+        `;
+        
+        // Add keyword density if available
+        if (Object.keys(analysis.keyword_density).length > 0) {
+            html += `
+                <div class="mt-3">
+                    <h6><i class="fas fa-key"></i> Keyword Density</h6>
+                    <div class="row">
+            `;
+            
+            for (const [keyword, density] of Object.entries(analysis.keyword_density)) {
+                const densityColor = density >= 1 && density <= 2 ? 'success' : density < 1 ? 'warning' : 'danger';
+                html += `
+                    <div class="col-md-4 mb-2">
+                        <div class="card">
+                            <div class="card-body text-center">
+                                <h6 class="mb-1">${keyword}</h6>
+                                <span class="badge bg-${densityColor}">${density}%</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+            
+            html += `
+                    </div>
+                </div>
+            `;
+        }
+        
+        // Add readability score
+        if (analysis.readability) {
+            const readability = analysis.readability;
+            html += `
+                <div class="mt-3">
+                    <h6><i class="fas fa-book-open"></i> Readability</h6>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="card">
+                                <div class="card-body text-center">
+                                    <h5 class="mb-1">${readability.score}/100</h5>
+                                    <small class="text-muted">${readability.level}</small>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="card">
+                                <div class="card-body text-center">
+                                    <h6 class="mb-1">${readability.avg_sentence_length}</h6>
+                                    <small class="text-muted">Avg Sentence Length</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+        
+        // Add meta suggestions
+        if (analysis.meta_suggestions.meta_description) {
+            html += `
+                <div class="mt-3">
+                    <h6><i class="fas fa-code"></i> Meta Suggestions</h6>
+                    <div class="card">
+                        <div class="card-body">
+                            <div class="mb-2">
+                                <strong>Meta Title:</strong>
+                                <code class="d-block mt-1">${analysis.meta_suggestions.meta_title}</code>
+                            </div>
+                            <div>
+                                <strong>Meta Description:</strong>
+                                <code class="d-block mt-1">${analysis.meta_suggestions.meta_description}</code>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+        
+        resultsDiv.innerHTML = html;
+        resultsDiv.style.display = 'block';
+        
+        // Scroll to results
+        resultsDiv.scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function getScoreColor(score) {
+        if (score >= 80) return 'success';
+        if (score >= 60) return 'info';
+        if (score >= 40) return 'warning';
+        return 'danger';
+    }
+</script>
+{% endblock %}

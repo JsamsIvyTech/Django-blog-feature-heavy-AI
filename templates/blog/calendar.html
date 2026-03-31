@@ -1,0 +1,555 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ title }} - Django Blog with AI{% endblock %}
+
+{% block extra_css %}
+<style>
+/* Optimize calendar performance by hiding individual content badges */
+.calendar-day .day-content {
+    display: none !important;
+}
+
+/* Fix chart container size to prevent growth */
+#weekdayChart {
+    max-height: 200px !important;
+    width: 100% !important;
+}
+
+.chart-container {
+    position: relative;
+    height: 200px;
+    width: 100%;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header">
+                <div class="d-flex justify-content-between align-items-center">
+                    <h4 class="mb-0">
+                        <i class="fas fa-calendar-alt"></i> {{ month_name }} {{ current_year }}
+                    </h4>
+                    <div class="btn-group" role="group">
+                        <button class="btn btn-outline-secondary btn-sm" onclick="changeMonth(-1)">
+                            <i class="fas fa-chevron-left"></i>
+                        </button>
+                        <button class="btn btn-outline-secondary btn-sm" onclick="goToCurrentMonth()">
+                            Today
+                        </button>
+                        <button class="btn btn-outline-secondary btn-sm" onclick="changeMonth(1)">
+                            <i class="fas fa-chevron-right"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+            <div class="card-body">
+                <!-- Calendar Grid -->
+                <div class="row mb-4">
+                    <div class="col-12">
+                        <div class="table-responsive">
+                            <table class="table table-bordered">
+                                <thead>
+                                    <tr>
+                                        <th class="text-center">Mon</th>
+                                        <th class="text-center">Tue</th>
+                                        <th class="text-center">Wed</th>
+                                        <th class="text-center">Thu</th>
+                                        <th class="text-center">Fri</th>
+                                        <th class="text-center">Sat</th>
+                                        <th class="text-center">Sun</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="calendarGrid">
+                                    <!-- Calendar days will be populated here -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Content Summary -->
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="card">
+                            <div class="card-header">
+                                <h6 class="mb-0">
+                                    <i class="fas fa-newspaper"></i> Published Posts
+                                </h6>
+                            </div>
+                            <div class="card-body">
+                                <h3 class="text-primary">{{ calendar_data.stats.total_posts }}</h3>
+                                <p class="text-muted mb-0">Posts this month</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="card">
+                            <div class="card-header">
+                                <h6 class="mb-0">
+                                    <i class="fas fa-edit"></i> Drafts
+                                </h6>
+                            </div>
+                            <div class="card-body">
+                                <h3 class="text-warning">{{ calendar_data.stats.total_drafts }}</h3>
+                                <p class="text-muted mb-0">Drafts this month</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Content Details -->
+        <div class="card mt-4">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="fas fa-list"></i> Content Details
+                    <small class="text-muted ms-2">Showing latest 5 items</small>
+                </h5>
+            </div>
+            <div class="card-body">
+                <!-- Posts -->
+                {% if calendar_data.posts %}
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h6 class="text-primary mb-0">Published Posts</h6>
+                    {% if calendar_data.pagination.posts.total_pages > 1 %}
+                    <div class="btn-group" role="group">
+                        {% if calendar_data.pagination.posts.has_previous %}
+                        <a href="?page={{ calendar_data.pagination.posts.current_page|add:'-1' }}" class="btn btn-outline-secondary btn-sm">
+                            <i class="fas fa-chevron-left"></i>
+                        </a>
+                        {% endif %}
+                        <span class="btn btn-outline-secondary btn-sm disabled">
+                            {{ calendar_data.pagination.posts.current_page }} / {{ calendar_data.pagination.posts.total_pages }}
+                        </span>
+                        {% if calendar_data.pagination.posts.has_next %}
+                        <a href="?page={{ calendar_data.pagination.posts.current_page|add:'1' }}" class="btn btn-outline-secondary btn-sm">
+                            <i class="fas fa-chevron-right"></i>
+                        </a>
+                        {% endif %}
+                    </div>
+                    {% endif %}
+                </div>
+                <div class="list-group mb-4">
+                    {% for post in calendar_data.posts %}
+                    <div class="list-group-item">
+                        <div class="d-flex justify-content-between align-items-start">
+                            <div class="flex-grow-1">
+                                <h6 class="mb-1">
+                                    <a href="{% url 'blog:post_detail' post.slug %}" class="text-decoration-none">
+                                        {{ post.title }}
+                                    </a>
+                                </h6>
+                                <small class="text-muted">
+                                    <i class="fas fa-calendar"></i> {{ post.date }}
+                                    <span class="ms-2"><i class="fas fa-user"></i> {{ post.author }}</span>
+                                    <span class="ms-2"><i class="fas fa-eye"></i> {{ post.views }}</span>
+                                </small>
+                                {% if post.tags %}
+                                <div class="mt-2">
+                                    {% for tag in post.tags %}
+                                    <span class="badge me-1" style="background-color: {{ tag.color }}; color: white;">
+                                        {{ tag.name }}
+                                    </span>
+                                    {% endfor %}
+                                </div>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+
+                <!-- Drafts -->
+                {% if calendar_data.drafts %}
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h6 class="text-warning mb-0">Drafts</h6>
+                    {% if calendar_data.pagination.drafts.total_pages > 1 %}
+                    <div class="btn-group" role="group">
+                        {% if calendar_data.pagination.drafts.has_previous %}
+                        <a href="?page={{ calendar_data.pagination.drafts.current_page|add:'-1' }}" class="btn btn-outline-secondary btn-sm">
+                            <i class="fas fa-chevron-left"></i>
+                        </a>
+                        {% endif %}
+                        <span class="btn btn-outline-secondary btn-sm disabled">
+                            {{ calendar_data.pagination.drafts.current_page }} / {{ calendar_data.pagination.drafts.total_pages }}
+                        </span>
+                        {% if calendar_data.pagination.drafts.has_next %}
+                        <a href="?page={{ calendar_data.pagination.drafts.current_page|add:'1' }}" class="btn btn-outline-secondary btn-sm">
+                            <i class="fas fa-chevron-right"></i>
+                        </a>
+                        {% endif %}
+                    </div>
+                    {% endif %}
+                </div>
+                <div class="list-group">
+                    {% for draft in calendar_data.drafts %}
+                    <div class="list-group-item">
+                        <div class="d-flex justify-content-between align-items-start">
+                            <div class="flex-grow-1">
+                                <h6 class="mb-1">
+                                    <a href="{% url 'blog:draft_detail' draft.id %}" class="text-decoration-none">
+                                        {{ draft.title }}
+                                    </a>
+                                </h6>
+                                <small class="text-muted">
+                                    <i class="fas fa-calendar"></i> Created: {{ draft.date }}
+                                    <span class="ms-2"><i class="fas fa-edit"></i> Updated: {{ draft.updated_at }}</span>
+                                    <span class="ms-2"><i class="fas fa-file-word"></i> {{ draft.word_count }} words</span>
+                                </small>
+                                {% if draft.tags %}
+                                <div class="mt-2">
+                                    {% for tag in draft.tags %}
+                                    <span class="badge me-1" style="background-color: {{ tag.color }}; color: white;">
+                                        {{ tag.name }}
+                                    </span>
+                                    {% endfor %}
+                                </div>
+                                {% endif %}
+                            </div>
+                            <div class="text-end">
+                                <a href="{% url 'blog:draft_detail' draft.id %}" class="btn btn-sm btn-outline-primary">
+                                    <i class="fas fa-edit"></i> Edit
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+
+                {% if not calendar_data.posts and not calendar_data.drafts %}
+                <div class="text-center text-muted py-5">
+                    <i class="fas fa-calendar-times fa-3x mb-3"></i>
+                    <h5>No content this month</h5>
+                    <p>Start creating content to see it appear in your calendar!</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <!-- Analytics -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="fas fa-chart-bar"></i> Analytics
+                </h5>
+            </div>
+            <div class="card-body">
+                <h6>Posts by Weekday</h6>
+                <div class="chart-container">
+                    <canvas id="weekdayChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Draft Progress -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="fas fa-tasks"></i> Draft Progress
+                </h5>
+            </div>
+            <div class="card-body">
+                {% if calendar_data.stats.draft_progress.total > 0 %}
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between">
+                        <span>Completed</span>
+                        <span>{{ calendar_data.stats.draft_progress.completed }}</span>
+                    </div>
+                    <div class="progress">
+                        <div class="progress-bar bg-success" style="width: {% widthratio calendar_data.stats.draft_progress.completed calendar_data.stats.draft_progress.total 100 %}%"></div>
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between">
+                        <span>In Progress</span>
+                        <span>{{ calendar_data.stats.draft_progress.in_progress }}</span>
+                    </div>
+                    <div class="progress">
+                        <div class="progress-bar bg-warning" style="width: {% widthratio calendar_data.stats.draft_progress.in_progress calendar_data.stats.draft_progress.total 100 %}%"></div>
+                    </div>
+                </div>
+                {% else %}
+                <p class="text-muted">No drafts this month</p>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- AI Suggestions -->
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="fas fa-lightbulb"></i> AI Suggestions
+                </h5>
+            </div>
+            <div class="card-body">
+                <div id="aiSuggestions">
+                    <div class="text-center">
+                        <div class="spinner-border text-primary" role="status">
+                            <span class="visually-hidden">Loading...</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+let currentMonth = {{ current_month }};
+let currentYear = {{ current_year }};
+
+function changeMonth(direction) {
+    currentMonth += direction;
+    
+    if (currentMonth > 12) {
+        currentMonth = 1;
+        currentYear++;
+    } else if (currentMonth < 1) {
+        currentMonth = 12;
+        currentYear--;
+    }
+    
+    // Reload page with new month
+    window.location.href = `{% url 'blog:calendar' %}?month=${currentMonth}&year=${currentYear}`;
+}
+
+function goToCurrentMonth() {
+    window.location.href = `{% url 'blog:calendar' %}`;
+}
+
+function generateCalendarGrid() {
+    const grid = document.getElementById('calendarGrid');
+    if (!grid) return;
+    
+    // Get first day of month and number of days
+    const firstDay = new Date(currentYear, currentMonth - 1, 1);
+    const lastDay = new Date(currentYear, currentMonth, 0);
+    const daysInMonth = lastDay.getDate();
+    const startingDayOfWeek = firstDay.getDay() || 7; // Convert Sunday (0) to 7
+    
+    let html = '';
+    let date = 1;
+    
+    // Generate 6 weeks (rows)
+    for (let week = 0; week < 6; week++) {
+        html += '<tr>';
+        
+        for (let day = 0; day < 7; day++) {
+            if (week === 0 && day < startingDayOfWeek - 1) {
+                // Empty cell before month starts
+                html += '<td class="text-muted">&nbsp;</td>';
+            } else if (date > daysInMonth) {
+                // Empty cell after month ends
+                html += '<td class="text-muted">&nbsp;</td>';
+            } else {
+                // Regular day cell
+                const dateStr = `${currentYear}-${String(currentMonth).padStart(2, '0')}-${String(date).padStart(2, '0')}`;
+                html += `<td class="calendar-day" data-date="${dateStr}">
+                    <div class="text-center">
+                        <strong>${date}</strong>
+                        <div class="day-content small">
+                            <!-- Content will be added here -->
+                        </div>
+                    </div>
+                </td>`;
+                date++;
+            }
+        }
+        
+        html += '</tr>';
+        
+        if (date > daysInMonth) {
+            break; // Stop if we've displayed all days
+        }
+    }
+    
+    grid.innerHTML = html;
+    
+    // Add content to calendar days
+    addContentToCalendar();
+}
+
+function addContentToCalendar() {
+    // Remove individual content badges from calendar grid entirely for performance
+    // Only show summary counts in the header
+    
+    {% if calendar_data.stats.total_posts > 0 or calendar_data.stats.total_drafts > 0 %}
+    // Show total content count in calendar header instead of individual items
+    const calendarHeader = document.querySelector('.card-header h4');
+    if (calendarHeader) {
+        calendarHeader.innerHTML = `
+            <i class="fas fa-calendar-alt"></i> {{ month_name }} {{ current_year }}
+            <small class="text-muted ms-2">({{ calendar_data.stats.total_posts }} posts, {{ calendar_data.stats.total_drafts }} drafts)</small>
+        `;
+    }
+    {% endif %}
+    
+    // Don't add individual badges to calendar days - this causes performance issues
+    // Users can see detailed content in the Content Details section below
+}
+
+function loadAISuggestions() {
+    fetch('/api/calendar/suggestions/')
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                displaySuggestions(data.suggestions);
+            } else {
+                document.getElementById('aiSuggestions').innerHTML = '<p class="text-muted">No suggestions available.</p>';
+            }
+        })
+        .catch(error => {
+            console.error('Error loading suggestions:', error);
+            document.getElementById('aiSuggestions').innerHTML = '<p class="text-muted">Error loading suggestions.</p>';
+        });
+}
+
+function displaySuggestions(suggestions) {
+    const container = document.getElementById('aiSuggestions');
+    
+    if (suggestions.length === 0) {
+        container.innerHTML = '<p class="text-muted">Great job! No suggestions at this time.</p>';
+        return;
+    }
+    
+    let html = '';
+    suggestions.forEach(suggestion => {
+        const priorityColor = suggestion.priority === 'high' ? 'danger' : suggestion.priority === 'medium' ? 'warning' : 'info';
+        const priorityIcon = suggestion.priority === 'high' ? 'exclamation-triangle' : suggestion.priority === 'medium' ? 'info-circle' : 'lightbulb';
+        
+        html += `
+            <div class="alert alert-${priorityColor} alert-dismissible fade show" role="alert">
+                <h6 class="alert-heading">
+                    <i class="fas fa-${priorityIcon}"></i> ${suggestion.title}
+                </h6>
+                <p class="mb-0">${suggestion.description}</p>
+            </div>
+        `;
+    });
+    
+    container.innerHTML = html;
+}
+
+function createWeekdayChart() {
+    const ctx = document.getElementById('weekdayChart');
+    if (!ctx) return;
+    
+    const data = {{ calendar_data.stats.posts_by_weekday|safe }};
+    const maxValue = data.max_value || 10;
+    
+    new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: data.labels,
+            datasets: [{
+                label: 'Posts',
+                data: data.data,
+                backgroundColor: 'rgba(54, 162, 235, 0.2)',
+                borderColor: 'rgba(54, 162, 235, 1)',
+                borderWidth: 1
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    max: maxValue,  // Cap the maximum value to prevent growth
+                    ticks: {
+                        stepSize: Math.ceil(maxValue / 5) || 1,  // Dynamic step size
+                        maxTicksLimit: 6  // Limit number of ticks
+                    }
+                },
+                x: {
+                    ticks: {
+                        maxRotation: 45,
+                        minRotation: 45
+                    }
+                }
+            },
+            plugins: {
+                legend: {
+                    display: false  // Hide legend to save space
+                },
+                tooltip: {
+                    callbacks: {
+                        label: function(context) {
+                            const actualValue = context.raw;
+                            return `Posts: ${actualValue}`;
+                        }
+                    }
+                }
+            },
+            animation: {
+                duration: 0  // Disable animation for better performance
+            }
+        }
+    });
+}
+
+// Initialize on page load
+document.addEventListener('DOMContentLoaded', function() {
+    generateCalendarGrid();
+    loadAISuggestions();
+    
+    // Add loading states for pagination
+    setupPaginationLoading();
+    
+    // Load Chart.js if available
+    if (typeof Chart !== 'undefined') {
+        createWeekdayChart();
+    }
+});
+
+function setupPaginationLoading() {
+    // Add loading indicators for pagination links
+    document.querySelectorAll('.btn-group a').forEach(link => {
+        link.addEventListener('click', function(e) {
+            // Show loading state
+            const contentDetails = document.querySelector('.card-body');
+            const originalContent = contentDetails.innerHTML;
+            
+            contentDetails.innerHTML = `
+                <div class="text-center py-5">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                    <p class="mt-2 text-muted">Loading content...</p>
+                </div>
+            `;
+        });
+    });
+}
+
+function optimizeContentLoading() {
+    // Lazy load images if any
+    const images = document.querySelectorAll('img[data-src]');
+    images.forEach(img => {
+        img.src = img.dataset.src;
+        img.removeAttribute('data-src');
+    });
+    
+    // Optimize large lists by virtualization if needed
+    const lists = document.querySelectorAll('.list-group');
+    lists.forEach(list => {
+        if (list.children.length > 50) {
+            // Implement virtual scrolling for very large lists
+            console.log('Large list detected, consider implementing virtual scrolling');
+        }
+    });
+}
+</script>
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+{% endblock %}
+{% endblock %}

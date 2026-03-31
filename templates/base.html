@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Django Blog with AI{% endblock %}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --primary-gradient: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            --secondary-gradient: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            --success-gradient: linear-gradient(135deg, #13B497 0%, #59D4A4 100%);
+            --card-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            --card-hover-shadow: 0 8px 15px rgba(0, 0, 0, 0.2);
+            --text-primary: #333;
+            --text-secondary: #666;
+            --bg-primary: #ffffff;
+            --bg-secondary: #f8f9fa;
+            --border-color: #e0e0e0;
+        }
+
+        [data-theme="dark"] {
+            --primary-gradient: linear-gradient(135deg, #4a5568 0%, #2d3748 100%);
+            --secondary-gradient: linear-gradient(135deg, #805ad5 0%, #6b46c1 100%);
+            --success-gradient: linear-gradient(135deg, #2f855a 0%, #38a169 100%);
+            --card-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
+            --card-hover-shadow: 0 8px 15px rgba(0, 0, 0, 0.4);
+            --text-primary: #f7fafc;
+            --text-secondary: #e2e8f0;
+            --bg-primary: #1a202c;
+            --bg-secondary: #2d3748;
+            --border-color: #4a5568;
+        }
+
+        body {
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            font-family: 'Inter', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            transition: all 0.3s ease;
+        }
+
+        [data-theme="dark"] body {
+            background: linear-gradient(135deg, #1a202c 0%, #2d3748 100%);
+        }
+
+        .navbar {
+            background: var(--primary-gradient);
+            box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .navbar-brand {
+            font-weight: 700;
+            font-size: 1.5rem;
+            letter-spacing: -0.5px;
+            transition: transform 0.3s ease;
+        }
+
+        .navbar-brand:hover {
+            transform: translateY(-2px);
+        }
+
+        .nav-link {
+            font-weight: 500;
+            transition: all 0.3s ease;
+            position: relative;
+        }
+
+        .nav-link::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 50%;
+            width: 0;
+            height: 2px;
+            background: rgba(255,255,255,0.8);
+            transition: all 0.3s ease;
+            transform: translateX(-50%);
+        }
+
+        .nav-link:hover::after {
+            width: 80%;
+        }
+
+        .hero-section {
+            background: var(--primary-gradient);
+            color: white;
+            padding: 80px 20px;
+            text-align: center;
+            margin-bottom: 50px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .hero-section::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><pattern id="grid" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M 10 0 L 0 0 0 10" fill="none" stroke="rgba(255,255,255,0.1)" stroke-width="0.5"/></pattern></defs><rect width="100" height="100" fill="url(%23grid)"/></svg>');
+            opacity: 0.3;
+        }
+
+        .hero-section h1 {
+            font-size: 3.5rem;
+            font-weight: 800;
+            margin-bottom: 25px;
+            text-shadow: 2px 2px 8px rgba(0,0,0,0.3);
+            position: relative;
+            z-index: 1;
+        }
+
+        .hero-section p {
+            font-size: 1.2rem;
+            opacity: 0.9;
+            max-width: 600px;
+            margin: 0 auto 30px;
+            position: relative;
+            z-index: 1;
+        }
+
+        .card {
+            border: none;
+            border-radius: 16px;
+            box-shadow: var(--card-shadow);
+            margin-bottom: 25px;
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            overflow: hidden;
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+        }
+
+        .card:hover {
+            transform: translateY(-8px) scale(1.02);
+            box-shadow: var(--card-hover-shadow);
+        }
+
+        .card-header {
+            background: var(--primary-gradient);
+            color: white;
+            font-weight: 600;
+            border: none;
+            padding: 20px;
+        }
+
+        .post-card .card-title {
+            color: #667eea;
+            font-weight: 700;
+            font-size: 1.25rem;
+            margin-bottom: 15px;
+            line-height: 1.4;
+        }
+
+        .post-card .card-text {
+            color: #4a5568;
+            line-height: 1.6;
+            margin-bottom: 15px;
+        }
+
+        .post-meta {
+            color: #718096;
+            font-size: 0.9rem;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .post-meta i {
+            color: #667eea;
+        }
+
+        .btn {
+            border-radius: 8px;
+            font-weight: 600;
+            padding: 12px 24px;
+            transition: all 0.3s ease;
+            border: none;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .btn-primary {
+            background: var(--primary-gradient);
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-primary:hover {
+            background: var(--primary-gradient);
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.5);
+        }
+
+        .btn-success {
+            background: var(--success-gradient);
+            box-shadow: 0 4px 15px rgba(19, 180, 151, 0.4);
+        }
+
+        .btn-success:hover {
+            background: var(--success-gradient);
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(19, 180, 151, 0.5);
+        }
+
+        .ai-sidebar {
+            position: fixed;
+            right: 25px;
+            bottom: 25px;
+            width: 380px;
+            max-height: 550px;
+            background: rgba(255, 255, 255, 0.98);
+            border-radius: 16px;
+            box-shadow: 0 8px 30px rgba(0,0,0,0.2);
+            display: none;
+            flex-direction: column;
+            z-index: 1000;
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+
+        .ai-sidebar.active {
+            display: flex;
+            animation: slideInUp 0.4s ease;
+        }
+
+        @keyframes slideInUp {
+            from {
+                transform: translateY(100px);
+                opacity: 0;
+            }
+            to {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+
+        .ai-sidebar-header {
+            background: var(--primary-gradient);
+            color: white;
+            padding: 20px;
+            border-radius: 16px 16px 0 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-weight: 600;
+        }
+
+        .ai-sidebar-messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+            font-size: 0.9rem;
+            max-height: 350px;
+        }
+
+        .ai-message {
+            margin-bottom: 12px;
+            padding: 12px;
+            border-radius: 12px;
+            animation: fadeIn 0.3s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .ai-message.user {
+            background: linear-gradient(135deg, #e3f2fd 0%, #bbdefb 100%);
+            text-align: right;
+            margin-left: 20px;
+        }
+
+        .ai-message.assistant {
+            background: linear-gradient(135deg, #f3e5f5 0%, #e1bee7 100%);
+            margin-right: 20px;
+        }
+
+        .ai-sidebar-footer {
+            padding: 15px;
+            border-top: 1px solid rgba(0,0,0,0.1);
+            background: rgba(248, 249, 250, 0.8);
+        }
+
+        .ai-toggle-btn {
+            position: fixed;
+            right: 25px;
+            bottom: 25px;
+            width: 65px;
+            height: 65px;
+            border-radius: 50%;
+            background: var(--primary-gradient);
+            color: white;
+            border: none;
+            cursor: pointer;
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.4);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 1.5rem;
+            z-index: 999;
+            transition: all 0.3s ease;
+        }
+
+        .ai-toggle-btn:hover {
+            transform: scale(1.1) rotate(15deg);
+            box-shadow: 0 8px 25px rgba(102, 126, 234, 0.5);
+        }
+
+        .ai-toggle-btn.active {
+            display: none;
+        }
+
+        .form-control {
+            border-radius: 8px;
+            border: 2px solid #e2e8f0;
+            padding: 12px 16px;
+            transition: all 0.3s ease;
+        }
+
+        .form-control:focus {
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .alert {
+            border-radius: 12px;
+            border: none;
+            padding: 16px 20px;
+        }
+
+        footer {
+            background: linear-gradient(135deg, #2c3e50 0%, #34495e 100%);
+            color: white;
+            padding: 40px 0;
+            margin-top: auto;
+            position: relative;
+            flex-shrink: 0; /* Prevent footer from shrinking */
+        }
+
+        footer::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: var(--primary-gradient);
+        }
+
+        /* Loading animations */
+        .spinner-border {
+            border-color: #667eea;
+            border-right-color: transparent;
+        }
+
+        /* Responsive improvements */
+        @media (max-width: 768px) {
+            .hero-section h1 {
+                font-size: 2.5rem;
+            }
+            
+            .ai-sidebar {
+                width: 90%;
+                right: 5%;
+                left: 5%;
+            }
+            
+            .theme-toggle {
+                bottom: 20px;
+                left: 20px;
+            }
+            
+            .card:hover {
+                transform: translateY(-4px);
+            }
+        }
+
+        /* Custom scrollbar */
+        .ai-sidebar-messages::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .ai-sidebar-messages::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 10px;
+        }
+
+        .ai-sidebar-messages::-webkit-scrollbar-thumb {
+            background: #667eea;
+            border-radius: 10px;
+        }
+
+        .ai-sidebar-messages::-webkit-scrollbar-thumb:hover {
+            background: #764ba2;
+        }
+
+        .theme-toggle {
+            position: fixed;
+            bottom: 25px;
+            left: 25px;
+            z-index: 1050;
+            background: var(--primary-gradient);
+            border: none;
+            border-radius: 50px;
+            padding: 12px 16px;
+            cursor: pointer;
+            box-shadow: var(--card-shadow);
+            transition: all 0.3s ease;
+        }
+
+        .theme-toggle:hover {
+            transform: scale(1.1);
+            box-shadow: var(--card-hover-shadow);
+        }
+
+        .theme-toggle i {
+            color: white;
+            font-size: 18px;
+            transition: all 0.3s ease;
+        }
+
+        .card {
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            transition: all 0.3s ease;
+        }
+
+        [data-theme="dark"] .card {
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            border: 1px solid var(--border-color);
+        }
+
+        .form-control, .form-select {
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            border: 1px solid var(--border-color);
+            transition: all 0.3s ease;
+        }
+
+        [data-theme="dark"] .form-control,
+        [data-theme="dark"] .form-select {
+            background: var(--bg-secondary);
+            color: var(--text-primary);
+            border-color: var(--border-color);
+        }
+
+        .text-muted {
+            color: var(--text-secondary) !important;
+        }
+
+        /* Extra small screens */
+        @media (max-width: 480px) {
+            .theme-toggle {
+                bottom: 15px;
+                left: 15px;
+                padding: 10px 14px;
+            }
+            
+            .ai-sidebar {
+                bottom: 80px; /* Make space for theme toggle */
+            }
+        }
+
+        /* Ensure main content fills available space */
+        main {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .container.flex-grow-1 {
+            flex: 1;
+            min-height: 0; /* Allow flex item to shrink below content size */
+        }
+
+        .alert {
+            background: var(--bg-secondary);
+            color: var(--text-primary);
+            border: 1px solid var(--border-color);
+        }
+
+        .ai-sidebar {
+            background: var(--bg-primary);
+            border: 1px solid var(--border-color);
+            color: var(--text-primary);
+        }
+
+        [data-theme="dark"] .ai-sidebar {
+            background: var(--bg-primary);
+            border-color: var(--border-color);
+        }
+
+        [data-theme="dark"] footer {
+            background: linear-gradient(135deg, #1a202c 0%, #2d3748 100%);
+        }
+    </style>
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+    {% csrf_token %}
+    
+    <!-- Theme Toggle Button -->
+    <button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle dark mode">
+        <i class="fas fa-moon" id="themeIcon"></i>
+    </button>
+    
+    <!-- Navigation -->
+    <nav class="navbar navbar-expand-lg navbar-dark mb-4">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="{% url 'blog:post_list' %}">
+                <i class="fas fa-pen-fancy"></i> Blog AI
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav ms-auto">
+                    <li class="nav-item">
+                        <a class="nav-link" href="{% url 'blog:post_list' %}">Blog</a>
+                    </li>
+                    {% if user.is_authenticated %}
+                    <li class="nav-item">
+                        <a class="nav-link" href="{% url 'blog:draft_list' %}">My Drafts</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="{% url 'blog:analytics' %}">
+                            <i class="fas fa-chart-line"></i> Analytics
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="{% url 'blog:templates' %}">
+                            <i class="fas fa-file-alt"></i> Templates
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="{% url 'blog:calendar' %}">
+                            <i class="fas fa-calendar-alt"></i> Calendar
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="{% url 'blog:post_create' %}">New Post</a>
+                    </li>
+                    <li class="nav-item">
+                        <!-- Search Bar -->
+                        <form class="d-flex" method="GET" action="{% url 'blog:search' %}" style="padding: 0.5rem 1rem;">
+                            <input class="form-control me-2" type="search" name="q" placeholder="Search posts..." aria-label="Search" style="width: 200px;">
+                            <button class="btn btn-outline-light btn-sm" type="submit">
+                                <i class="fas fa-search"></i>
+                            </button>
+                        </form>
+                    </li>
+                    <li class="nav-item">
+                        <form method="post" action="{% url 'logout' %}" style="display: inline;">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-link nav-link" style="color: white; text-decoration: none; border: none; background: none; padding: 0.5rem 1rem;">Logout ({{ user.username }})</button>
+                        </form>
+                    </li>
+                    {% else %}
+                    <li class="nav-item">
+                        <a class="nav-link" href="{% url 'admin:login' %}">Login</a>
+                    </li>
+                    {% endif %}
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="container flex-grow-1 py-4">
+        {% if messages %}
+        <div class="messages">
+            {% for message in messages %}
+            <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        {% block content %}{% endblock %}
+    </main>
+
+    <!-- AI Chat Sidebar -->
+    <button class="ai-toggle-btn" id="aiToggleBtn" onclick="toggleAISidebar()">
+        <i class="fas fa-robot"></i>
+    </button>
+
+    <div class="ai-sidebar" id="aiSidebar">
+        <div class="ai-sidebar-header">
+            <span>AI Writing Assistant</span>
+            <button class="btn btn-sm btn-light" onclick="toggleAISidebar()">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        <div class="ai-sidebar-messages" id="aiMessages">
+            <div class="ai-message assistant">
+                <small>Hello! I'm your AI writing assistant. How can I help you with your blog today?</small>
+            </div>
+        </div>
+        <div class="ai-sidebar-footer">
+            <div class="input-group">
+                <input type="text" class="form-control form-control-sm" id="aiInput" placeholder="Topic, outline idea, or paste text to improve…">
+                <button class="btn btn-primary btn-sm" id="aiSendBtn" onclick="sendAIMessage()">
+                    <i class="fas fa-paper-plane"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer>
+        <div class="container text-center">
+            <p>&copy; 2024 Django Blog with AI Assistant. Built with <i class="fas fa-heart text-danger"></i></p>
+        </div>
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script>
+        // CSRF token setup for AJAX requests
+        function getCSRFToken() {
+            const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]');
+            return csrfToken ? csrfToken.value : '';
+        }
+
+        // Set up AJAX with CSRF token
+        $.ajaxSetup({
+            beforeSend: function(xhr, settings) {
+                if (!/^(GET|HEAD|OPTIONS|TRACE)$/i.test(settings.type) && !this.crossDomain) {
+                    xhr.setRequestHeader("X-CSRFToken", getCSRFToken());
+                }
+            }
+        });
+
+        let currentConversationId = null;
+
+        function toggleAISidebar() {
+            const sidebar = document.getElementById('aiSidebar');
+            const btn = document.getElementById('aiToggleBtn');
+            sidebar.classList.toggle('active');
+            btn.classList.toggle('active');
+
+            {% if user.is_authenticated %}
+            // Initialize conversation if user is logged in
+            if (!currentConversationId) {
+                initializeAIConversation();
+            }
+            {% else %}
+            // Show login message if not authenticated
+            showAIMessage('assistant', 'Please log in to use the AI writing assistant.');
+            {% endif %}
+        }
+
+        function initializeAIConversation() {
+            fetch('/api/ai/conversations/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': getCSRFToken()
+                },
+                body: JSON.stringify({
+                    title: 'AI Writing Assistant Session'
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.id) {
+                    currentConversationId = data.id;
+                    /* Welcome message is already shown in the sidebar HTML */
+                } else {
+                    showAIMessage('assistant', 'Error: Could not initialize AI conversation. Please try again.');
+                }
+            })
+            .catch(error => {
+                console.error('Error initializing conversation:', error);
+                showAIMessage('assistant', 'Error connecting to AI assistant. Please check your connection.');
+            });
+        }
+
+        function sendAIMessage() {
+            {% if not user.is_authenticated %}
+            showAIMessage('assistant', 'Please log in to use the AI writing assistant.');
+            return;
+            {% endif %}
+
+            const input = document.getElementById('aiInput');
+            const message = input.value.trim();
+            if (!message) return;
+
+            // Check if conversation is initialized
+            if (!currentConversationId) {
+                showAIMessage('assistant', 'Initializing AI conversation... Please wait.');
+                initializeAIConversation();
+                return;
+            }
+
+            // Add user message to chat
+            showAIMessage('user', message);
+            input.value = '';
+
+            // Disable input while processing
+            input.disabled = true;
+            document.getElementById('aiSendBtn').disabled = true;
+
+            // Send to AI API
+            fetch(`/api/ai/conversations/${currentConversationId}/chat/`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': getCSRFToken()
+                },
+                body: JSON.stringify({
+                    message: message
+                })
+            })
+            .then(response => {
+                console.log('Response status:', response.status);
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+                return response.json();
+            })
+            .then(data => {
+                console.log('Response data:', data);
+                const reply = data.assistant_message?.content ?? data.message;
+                if (reply) {
+                    showAIMessage('assistant', reply);
+                } else if (data.error) {
+                    showAIMessage('assistant', 'Error: ' + data.error);
+                } else {
+                    showAIMessage('assistant', 'Something went wrong. Please try sending your message again.');
+                }
+            })
+            .catch(error => {
+                console.error('Error sending message:', error);
+                showAIMessage('assistant', 'Error: ' + error.message + '. Please check your connection and try again.');
+            })
+            .finally(() => {
+                // Re-enable input
+                input.disabled = false;
+                document.getElementById('aiSendBtn').disabled = false;
+                input.focus();
+            });
+        }
+
+        function showAIMessage(type, content) {
+            const messagesDiv = document.getElementById('aiMessages');
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `ai-message ${type}`;
+            messageDiv.innerHTML = `<small>${content}</small>`;
+            messagesDiv.appendChild(messageDiv);
+            messagesDiv.scrollTop = messagesDiv.scrollHeight;
+        }
+
+        document.getElementById('aiInput')?.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') sendAIMessage();
+        });
+
+        // Theme Toggle Functionality
+        function toggleTheme() {
+            const html = document.documentElement;
+            const themeIcon = document.getElementById('themeIcon');
+            
+            if (html.getAttribute('data-theme') === 'dark') {
+                html.removeAttribute('data-theme');
+                themeIcon.className = 'fas fa-moon';
+                localStorage.setItem('theme', 'light');
+            } else {
+                html.setAttribute('data-theme', 'dark');
+                themeIcon.className = 'fas fa-sun';
+                localStorage.setItem('theme', 'dark');
+            }
+        }
+
+        // Load saved theme on page load
+        document.addEventListener('DOMContentLoaded', function() {
+            const savedTheme = localStorage.getItem('theme');
+            const themeIcon = document.getElementById('themeIcon');
+            
+            if (savedTheme === 'dark') {
+                document.documentElement.setAttribute('data-theme', 'dark');
+                themeIcon.className = 'fas fa-sun';
+            } else {
+                themeIcon.className = 'fas fa-moon';
+            }
+        });
+
+        // Copy to clipboard function
+        function copyToClipboard(text) {
+            navigator.clipboard.writeText(text).then(function() {
+                showToast('Link copied to clipboard!', 'success');
+            }).catch(function(err) {
+                console.error('Could not copy text: ', err);
+                showToast('Failed to copy link', 'error');
+            });
+        }
+    </script>
+    {% block extra_js %}{% endblock %}
+</body>
+</html>
+

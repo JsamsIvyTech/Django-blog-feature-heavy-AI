@@ -1,0 +1,235 @@
+{% extends 'base.html' %}
+
+{% block title %}Blog Post Templates - Django Blog with AI{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header">
+                <h4 class="mb-0">
+                    <i class="fas fa-file-alt"></i> Blog Post Templates
+                </h4>
+            </div>
+            <div class="card-body">
+                <p class="text-muted">
+                    Choose from our collection of professional blog post templates to structure your content perfectly.
+                </p>
+
+                <!-- Template Categories -->
+                <div class="mb-4">
+                    <div class="btn-group" role="group">
+                        <button type="button" class="btn btn-outline-primary active" onclick="filterTemplates('all')">All</button>
+                        <button type="button" class="btn btn-outline-primary" onclick="filterTemplates('tutorial')">Tutorial</button>
+                        <button type="button" class="btn btn-outline-primary" onclick="filterTemplates('review')">Review</button>
+                        <button type="button" class="btn btn-outline-primary" onclick="filterTemplates('listicle')">Listicle</button>
+                        <button type="button" class="btn btn-outline-primary" onclick="filterTemplates('howto')">How-To</button>
+                        <button type="button" class="btn btn-outline-primary" onclick="filterTemplates('opinion')">Opinion</button>
+                    </div>
+                </div>
+
+                <!-- Templates Grid -->
+                <div class="row" id="templatesContainer">
+                    {% for template in templates %}
+                    <div class="col-md-6 mb-4 template-item" data-category="{{ template.category }}">
+                        <div class="card h-100 hover-lift">
+                            <div class="card-body">
+                                <div class="d-flex justify-content-between align-items-start mb-2">
+                                    <h5 class="card-title">{{ template.name }}</h5>
+                                    {% if template.is_premium %}
+                                    <span class="badge bg-warning">Premium</span>
+                                    {% endif %}
+                                </div>
+                                <p class="card-text text-muted">{{ template.description }}</p>
+                                <div class="mb-3">
+                                    <span class="badge bg-secondary">{{ template.get_category_display }}</span>
+                                </div>
+                                <div class="d-flex gap-2">
+                                    <button class="btn btn-primary btn-sm" onclick="useTemplate({{ template.id }})">
+                                        <i class="fas fa-magic"></i> Use Template
+                                    </button>
+                                    <button class="btn btn-outline-secondary btn-sm" onclick="previewTemplate({{ template.id }})">
+                                        <i class="fas fa-eye"></i> Preview
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <!-- Template Usage Stats -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="fas fa-chart-bar"></i> Your Usage
+                </h5>
+            </div>
+            <div class="card-body">
+                <p class="text-muted">
+                    Track which templates you've used most frequently.
+                </p>
+                <div class="list-group">
+                    <!-- Usage stats would be populated here -->
+                    <div class="list-group-item text-center text-muted">
+                        <i class="fas fa-info-circle"></i> Usage stats coming soon
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tips -->
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="fas fa-lightbulb"></i> Template Tips
+                </h5>
+            </div>
+            <div class="card-body">
+                <ul class="list-unstyled">
+                    <li class="mb-2">
+                        <i class="fas fa-check text-success"></i>
+                        Templates provide structure for consistent content
+                    </li>
+                    <li class="mb-2">
+                        <i class="fas fa-check text-success"></i>
+                        Each template includes word count guidelines
+                    </li>
+                    <li class="mb-2">
+                        <i class="fas fa-check text-success"></i>
+                        Mix and match sections from different templates
+                    </li>
+                    <li class="mb-2">
+                        <i class="fas fa-check text-success"></i>
+                        Use AI assistant to fill in template sections
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Template Preview Modal -->
+<div class="modal fade" id="templatePreviewModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="fas fa-eye"></i> Template Preview
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="previewContent">
+                <!-- Preview content will be loaded here -->
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                <button type="button" class="btn btn-primary" id="useTemplateBtn">
+                    <i class="fas fa-magic"></i> Use This Template
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+let currentTemplateId = null;
+
+function filterTemplates(category) {
+    const items = document.querySelectorAll('.template-item');
+    const buttons = document.querySelectorAll('.btn-group .btn');
+    
+    // Update button states
+    buttons.forEach(btn => btn.classList.remove('active'));
+    event.target.classList.add('active');
+    
+    // Filter templates
+    items.forEach(item => {
+        if (category === 'all' || item.dataset.category === category) {
+            item.style.display = 'block';
+        } else {
+            item.style.display = 'none';
+        }
+    });
+}
+
+function previewTemplate(templateId) {
+    currentTemplateId = templateId;
+    
+    // Fetch template details
+    fetch(`/api/templates/${templateId}/preview/`)
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                displayTemplatePreview(data.template);
+            } else {
+                alert('Error loading template preview');
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('Error loading template preview');
+        });
+}
+
+function displayTemplatePreview(template) {
+    const previewContent = document.getElementById('previewContent');
+    
+    let html = `
+        <h6>${template.name}</h6>
+        <p class="text-muted">${template.description}</p>
+        <div class="template-structure">
+    `;
+    
+    template.structure.sections.forEach((section, index) => {
+        html += `
+            <div class="card mb-3">
+                <div class="card-header">
+                    <h6 class="mb-0">${index + 1}. ${section.title}</h6>
+                </div>
+                <div class="card-body">
+                    <p class="text-muted">${section.prompt}</p>
+                    <small class="text-info">Target: ${section.word_count} words</small>
+                </div>
+            </div>
+        `;
+    });
+    
+    html += '</div>';
+    previewContent.innerHTML = html;
+    
+    // Show modal
+    const modal = new bootstrap.Modal(document.getElementById('templatePreviewModal'));
+    modal.show();
+}
+
+function useTemplate(templateId) {
+    // Redirect to draft creation with template
+    window.location.href = `/drafts/create/?template=${templateId}`;
+}
+
+// Use template from modal
+document.getElementById('useTemplateBtn').addEventListener('click', function() {
+    if (currentTemplateId) {
+        useTemplate(currentTemplateId);
+    }
+});
+
+// Initialize templates on page load
+document.addEventListener('DOMContentLoaded', function() {
+    // Initialize default templates if needed
+    fetch('/api/templates/initialize/', { method: 'POST' })
+        .then(response => response.json())
+        .then(data => {
+            console.log('Templates initialized:', data.message);
+        })
+        .catch(error => {
+            console.log('Templates already initialized or error:', error);
+        });
+});
+</script>
+{% endblock %}
